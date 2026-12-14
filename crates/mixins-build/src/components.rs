@@ -2,11 +2,7 @@ use mixins_lexer::{Kind, lex};
 use mixins_manifest::{Component, Mod};
 use mixins_parser::{Span, parse, syntax::Syntax};
 use mixins_transform::{Action, Edit, Position, Target};
-use std::{
-    collections::BTreeSet,
-    fs,
-    path::Path,
-};
+use std::{collections::BTreeSet, fs, path::Path};
 
 /// Order declared component members by their `before`/`after` anchors. Anchors
 /// naming another declared component reorder the appended registrations, since
