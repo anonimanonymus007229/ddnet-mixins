@@ -109,7 +109,7 @@ HEAD inserts at the beginning of a function body. TAIL inserts at its lexical en
 
 Use `[[components]]` with a `members = [{ class, header, member }, ...]` array
 for a group sharing `register_in`, or `[[component]]` with a single `member`
-and optional `priority`. BEFORE_CALL, AFTER_CALL, MODIFY_ARG, RETURN, OVERWRITE and explicit-block WRAP are available with conservative restrictions. Config edits are checked for identifier/console-name collisions. See the [advanced feature guide](docs/advanced-injections.md).
+and optional `before`/`after` component anchoring. BEFORE_CALL, AFTER_CALL, MODIFY_ARG, RETURN, OVERWRITE and explicit-block WRAP are available with conservative restrictions. Config edits are checked for identifier/console-name collisions. See the [advanced feature guide](docs/advanced-injections.md).
 
 Dependencies have deterministic ordering; compatibility and dependency version constraints currently accept only `*`. `check` validates selectors, conflicts and structural CMake placement—it does not run a compiler or validate snippet semantics. New or ambiguous source constructs still produce diagnostics rather than guessed edits.
 

@@ -2,9 +2,54 @@ use mixins_lexer::{Kind, lex};
 use mixins_manifest::{Component, Mod};
 use mixins_parser::{Span, parse, syntax::Syntax};
 use mixins_transform::{Action, Edit, Position, Target};
-use std::{fs, path::Path};
+use std::{
+    collections::BTreeSet,
+    fs,
+    path::Path,
+};
 
-pub fn lower(ddnet: &Path, m: &Mod, c: &Component) -> Result<Vec<Edit>, String> {
+/// Order declared component members by their `before`/`after` anchors. Anchors
+/// naming another declared component reorder the appended registrations, since
+/// those members do not exist in the pristine source. Declaration order breaks
+/// ties, so unanchored components keep their current placement.
+pub fn order(components: &[Component]) -> Vec<String> {
+    let names: BTreeSet<&str> = components.iter().map(|c| c.member.as_str()).collect();
+    let mut ordered: Vec<&Component> = components.iter().collect();
+    // Stable insertion sort: only move an anchored component when its anchor is
+    // a declared sibling, and never move anything else.
+    for _ in 0..components.len() {
+        let mut moved = false;
+        for n in 0..ordered.len() {
+            let Some((anchor, after)) = ordered[n].anchor() else {
+                continue;
+            };
+            if !names.contains(anchor) {
+                continue;
+            }
+            let Some(target) = ordered.iter().position(|c| c.member == anchor) else {
+                continue;
+            };
+            let want = if after { target + 1 } else { target };
+            let want = if want > n { want - 1 } else { want };
+            if want != n {
+                let c = ordered.remove(n);
+                ordered.insert(want, c);
+                moved = true;
+            }
+        }
+        if !moved {
+            break;
+        }
+    }
+    ordered.iter().map(|c| c.member.clone()).collect()
+}
+
+pub fn lower(
+    ddnet: &Path,
+    m: &Mod,
+    c: &Component,
+    components: &BTreeSet<String>,
+) -> Result<Vec<Edit>, String> {
     let header = m.root.join("src").join(&c.header);
     if !m.files.iter().any(|f| f.physical == header) {
         return Err(format!(
@@ -102,7 +147,6 @@ pub fn lower(ddnet: &Path, m: &Mod, c: &Component) -> Result<Vec<Edit>, String> 
         target,
         position: Some(position),
         content: Some(content),
-        priority: c.priority,
     };
     let nl = if h.contains("\r\n") { "\r\n" } else { "\n" };
     let mut edits = vec![
@@ -120,6 +164,7 @@ pub fn lower(ddnet: &Path, m: &Mod, c: &Component) -> Result<Vec<Edit>, String> 
                 words,
                 within: None,
                 block: false,
+                within_tokens: None,
             },
             Position::After,
             format!("{nl}\t{} {};", c.class, c.member),
@@ -131,24 +176,58 @@ pub fn lower(ddnet: &Path, m: &Mod, c: &Component) -> Result<Vec<Edit>, String> 
         } else {
             "m_vpInput"
         };
-        let words = [
+        let collection_words: Vec<String> = [
             collection, ".", "insert", "(", collection, ".", "end", "(", ")", ",", "{",
         ]
         .iter()
         .map(|s| s.to_string())
         .collect();
-        // Select initializer-list brace inside the known lifecycle function;
-        // existing order is retained, new components append in manifest order.
+        // Without an anchor the member appends to the initializer list inside
+        // the known lifecycle function, retaining existing order. An anchor that
+        // names another declared component is ordered by `order` instead, since
+        // that member does not exist in the pristine source yet.
+        let anchor = c.anchor().filter(|(a, _)| !components.contains(*a));
+        let Some((anchor, after)) = anchor else {
+            edits.push(make(
+                category,
+                "src/game/client/gameclient.cpp",
+                Target::Tokens {
+                    words: collection_words,
+                    within: Some("CGameClient::OnConsoleInit".into()),
+                    block: true,
+                    within_tokens: None,
+                },
+                Position::BodyEnd,
+                format!(",{nl}\t\t&{}", c.member),
+            ));
+            continue;
+        };
+        // Anchored members insert around the sibling `&<anchor>` token inside
+        // this exact initializer list. Scoping through `within_tokens` keeps
+        // equal member names in the other collection apart, and a missing or
+        // ambiguous anchor fails instead of silently appending.
+        let anchor_words: Vec<String> = ["&", anchor].iter().map(|s| s.to_string()).collect();
+        let position = if after {
+            Position::After
+        } else {
+            Position::Before
+        };
+        let content = if after {
+            format!(",{nl}\t\t&{}", c.member)
+        } else {
+            format!("&{},\n\t\t", c.member)
+        };
         edits.push(make(
             category,
             "src/game/client/gameclient.cpp",
             Target::Tokens {
-                words,
+                words: anchor_words,
                 within: Some("CGameClient::OnConsoleInit".into()),
-                block: true,
+                block: false,
+                within_tokens: Some(collection_words),
             },
-            Position::BodyEnd,
-            format!(",{nl}\t\t&{}", c.member),
+            position,
+            content,
         ));
     }
     Ok(edits)

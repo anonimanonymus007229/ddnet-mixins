@@ -171,15 +171,20 @@ pub fn plan_observed(
                 )?,
             );
         }
+        let declared: std::collections::BTreeSet<String> = mods
+            .iter()
+            .flat_map(|m| m.manifest.components.iter().map(|c| c.member.clone()))
+            .collect();
         for c in &m.manifest.components {
             observe(Event::Info(format!(
                 "mod {}: register {} as {} in {:?}",
                 m.manifest.package.id, c.class, c.member, c.register_in
             )));
-            edits.extend(components::lower(&ddnet, m, c).map_err(|e| {
+            edits.extend(components::lower(&ddnet, m, c, &declared).map_err(|e| {
                 format!("mod {}, component {}: {e}", m.manifest.package.id, c.class)
             })?);
         }
+        let ordered = components::order(&m.manifest.components);
         let component_order: std::collections::BTreeMap<_, _> = m
             .manifest
             .components
@@ -191,7 +196,7 @@ pub fn plan_observed(
                         "component-{}-",
                         c.member.to_ascii_lowercase().replace('_', "-")
                     ),
-                    n,
+                    ordered.iter().position(|m| *m == c.member).unwrap_or(n),
                 )
             })
             .collect();
@@ -202,7 +207,7 @@ pub fn plan_observed(
                 .max_by_key(|(prefix, _)| prefix.len())
                 .map_or(usize::MAX, |(_, n)| *n)
         };
-        edits.sort_by(|a, b| (a.priority, rank(a), &a.id).cmp(&(b.priority, rank(b), &b.id)));
+        edits.sort_by(|a, b| (rank(a), &a.id).cmp(&(rank(b), &b.id)));
         for e in edits {
             grouped
                 .entry(e.file.clone())

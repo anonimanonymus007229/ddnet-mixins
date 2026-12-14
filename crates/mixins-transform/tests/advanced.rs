@@ -7,7 +7,6 @@ fn replace(target: Target, content: &str) -> Edit {
         target,
         position: None,
         content: Some(content.into()),
-        priority: 0,
     }
 }
 #[test]

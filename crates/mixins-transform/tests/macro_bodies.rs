@@ -12,7 +12,6 @@ fn explicit_macro_target_resolves_arguments_and_preserves_other_bytes() {
         },
         position: Some(Position::BodyStart),
         content: Some("/* inserted */".into()),
-        priority: 0,
     };
     let p = Plan::resolve(source, &[("mod", &e)]).unwrap();
     let rendered = p.render(source).unwrap();

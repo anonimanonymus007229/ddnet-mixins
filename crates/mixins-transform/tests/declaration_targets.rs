@@ -34,7 +34,6 @@ fn head_and_tail_at_recovered_method_boundaries_preserve_all_other_bytes() {
                 },
                 position: Some(Position::BodyStart),
                 content: Some("\n/* recovered method head */\n".into()),
-                priority: 0,
             };
             let mut tail = head.clone();
             tail.id = "tail".into();

@@ -108,6 +108,10 @@ pub fn filter(
 #[serde(deny_unknown_fields)]
 struct Group {
     register_in: Vec<String>,
+    #[serde(default)]
+    before: Option<String>,
+    #[serde(default)]
+    after: Option<String>,
     members: Vec<Member>,
 }
 #[derive(Deserialize)]
@@ -116,6 +120,10 @@ struct Member {
     class: String,
     header: String,
     member: String,
+    #[serde(default)]
+    before: Option<String>,
+    #[serde(default)]
+    after: Option<String>,
 }
 pub fn expand(value: &mut toml::Value) -> Result<(), String> {
     let table = value.as_table_mut().ok_or("manifest must be a table")?;
@@ -127,18 +135,32 @@ pub fn expand(value: &mut toml::Value) -> Result<(), String> {
         .ok_or("components must use [[components]]")?;
     let mut expanded = vec![];
     for group in groups {
-        let group:Group=group.clone().try_into().map_err(|e|format!("[[components]]: {e}; use members=[{{class,header,member}}], or [[component]] for a priority"))?;
+        let group: Group = group.clone().try_into().map_err(|e| {
+            format!(
+                "[[components]]: {e}; use members=[{{class,header,member}}], or [[component]] for per-member anchors"
+            )
+        })?;
         if group.members.is_empty() {
             return Err("[[components]] members cannot be empty".into());
         }
+        if group.before.is_some() && group.after.is_some() {
+            return Err("[[components]]: before and after are mutually exclusive".into());
+        }
         for m in group.members {
+            // Member anchors win; otherwise the group anchor applies. Placing a
+            // whole group before/after one member keeps its internal order.
+            let (before, after) = match (&m.before, &m.after) {
+                (None, None) => (group.before.clone(), group.after.clone()),
+                _ => (m.before, m.after),
+            };
             expanded.push(
                 toml::Value::try_from(super::Component {
                     class: m.class,
                     header: m.header,
                     member: m.member,
                     register_in: group.register_in.clone(),
-                    priority: 0,
+                    before,
+                    after,
                 })
                 .map_err(|e| e.to_string())?,
             );
@@ -149,7 +171,7 @@ pub fn expand(value: &mut toml::Value) -> Result<(), String> {
         .or_insert_with(|| toml::Value::Array(vec![]))
         .as_array_mut()
         .ok_or("component must use [[component]]")?;
-    // Group order and member order are retained; explicit priorities still sort.
+    // Group order and member order are retained.
     expanded.append(singles);
     *singles = expanded;
     Ok(())

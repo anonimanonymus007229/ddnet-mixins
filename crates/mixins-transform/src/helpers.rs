@@ -285,7 +285,6 @@ pub fn lower(mod_id: &str, i: &Injection, source: &str) -> Result<Vec<Edit>, Str
         },
         position: Some(Position::Before),
         content: Some(definition),
-        priority: i.priority,
     };
     let mut call = i.clone();
     call.helper = None;

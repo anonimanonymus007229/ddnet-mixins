@@ -26,7 +26,7 @@ Conditional compilation in a call-query body is rejected.
 Snippets must be valid C++ for their context; the tool is not a type checker.
 Boundary inserts can coexist with replacements starting/ending there; inserts
 strictly inside a replaced range and overlapping replacements fail. Same-offset
-inserts retain deterministic dependency/priority/ID order.
+inserts retain deterministic dependency/ID order.
 
 CANCEL is not exposed: cancellation semantics depend on return types, side
 effects and dispatch behavior and are not defined by this release.
@@ -39,8 +39,13 @@ class = "CDdmixExample"
 header = "game/client/components/ddmix_example.h"
 member = "m_DdmixExample"
 register_in = ["all", "input"]
-priority = 0
+after = "m_Players"   # or: before = "m_Hud"
 ```
+
+`before`/`after` name an existing component member and place this member
+immediately before/after it in each selected registration collection. Both are
+optional and mutually exclusive; a missing or ambiguous anchor fails the build
+instead of silently appending. Without an anchor the member appends as before.
 
 For a batch sharing registration categories, use `[[components]]` with `members`:
 
@@ -53,12 +58,14 @@ members = [
 ]
 ```
 
-Groups have no `priority`, `class`, `header` or singular `member` fields. Each
-member records its own class/header/member; their array order is preserved.
-For explicit priority or different categories, use `[[component]]` with a single
-`member` and optional `priority`. Old singular `[[components]]` declarations must
-be renamed to `[[component]]`. Groups expand before individual declarations;
-priority orders components within a mod, with declaration order breaking ties.
+Groups have no `class`, `header` or singular `member` fields. Each member records
+its own class/header/member; their array order is preserved. Groups and
+individual members accept `before`/`after`; a group-level anchor places the whole
+group as one block and keeps its internal order, while a member-level anchor
+overrides the group anchor for that member. For different registration
+categories, use `[[component]]`. Old singular `[[components]]` declarations must
+be renamed to `[[component]]`. Groups expand before individual declarations, and
+declaration order is preserved.
 Both forms and individual group members support [client filters](client-filters.md).
 
 The header must be discovered in the mod's src tree and declare the named class
@@ -70,8 +77,8 @@ of DDNet's actual `Sizeof()` and `OnInit()` callbacks.
 The adapter verifies the actual CGameClient class and OnConsoleInit collection
 structures, then emits generic include/member/initializer-block inserts.
 Existing render/input order remains unchanged; new members append to selected
-collections in deterministic mod/priority/declaration order. Dependencies order
-mods; priority orders individual component declarations within a mod. Missing/ambiguous or changed
+collections in deterministic mod/declaration order unless anchored with
+`before`/`after`. Dependencies order mods. Missing/ambiguous or changed
 registration structures fail. Existing member names and duplicate declarations
 across mods fail. No raw upstream line offsets are hardcoded.
 

@@ -29,8 +29,23 @@ pub struct Component {
     pub header: String,
     pub member: String,
     pub register_in: Vec<String>,
-    #[serde(default)]
-    pub priority: i32,
+    /// Place this member immediately before the named component member in each
+    /// registration collection that already contains it.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub before: Option<String>,
+    /// Place this member immediately after the named component member.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub after: Option<String>,
+}
+impl Component {
+    /// The single anchor requested for this component, if any.
+    pub fn anchor(&self) -> Option<(&str, bool)> {
+        match (&self.before, &self.after) {
+            (Some(b), None) => Some((b.as_str(), false)),
+            (None, Some(a)) => Some((a.as_str(), true)),
+            _ => None,
+        }
+    }
 }
 #[derive(Debug, Deserialize, Serialize)]
 #[serde(deny_unknown_fields)]
@@ -236,6 +251,22 @@ fn load_context(
                 path.display(),
                 c.class
             ));
+        }
+        if c.before.is_some() && c.after.is_some() {
+            return Err(format!(
+                "{}: component {}: before and after are mutually exclusive",
+                path.display(),
+                c.class
+            ));
+        }
+        if let Some(anchor) = c.before.as_deref().or(c.after.as_deref()) {
+            if !ident(anchor) || anchor == c.member {
+                return Err(format!(
+                    "{}: component {}: invalid anchor member {anchor}",
+                    path.display(),
+                    c.class
+                ));
+            }
         }
     }
     Ok(m)

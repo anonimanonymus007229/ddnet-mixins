@@ -35,12 +35,12 @@ BEFORE, AFTER, BODY_START or BODY_END (the latter two require a body).
 INSERT/REPLACE requires exactly one of `content` or
 `content_file = "hooks/filename.cpp"`; REMOVE must omit both. REPLACE/REMOVE must
 omit position. Every edit has a unique lowercase/hyphenated `id`, a normalized
-`src/...` file path, and optional integer `priority` (default 0).
+`src/...` file path.
 
 `[[injections]]` requires `id`, `file`, fully qualified `target`, a `kind`, and
 exactly one of inline `content`, `content_file = "hooks/filename.cpp"`, or
 `helper = "hooks/filename.cpp"` (HEAD/TAIL only).
-`parameters` and `priority` are optional. HEAD lowers
+`parameters` is optional. HEAD lowers
 to INSERT/BODY_START and TAIL to INSERT/BODY_END. **TAIL is the lexical body
 end, not execution before every return.** No return interception is implied.
 See [advanced aliases](advanced-injections.md) for the separate RETURN, call,
@@ -149,7 +149,7 @@ variants and skipped-rule behavior.
 
 ## Ordering, conflicts and preservation
 
-Dependency order precedes ascending numeric priority and stable edit ID within
+Dependency order precedes stable edit ID within
 a mod. Same-offset inserts are rendered in that order. Overlapping replacement
 or removal ranges fail, as do inserts strictly inside them. Boundary inserts
 are allowed and ordered before/after the replacement at its start/end. Edits

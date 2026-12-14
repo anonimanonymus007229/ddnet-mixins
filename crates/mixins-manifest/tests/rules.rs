@@ -68,25 +68,27 @@ fn universal_filters_precede_validation_file_reads_and_duplicate_ids() {
     );
 }
 #[test]
-fn grouped_members_expand_and_single_priority_remains_available() {
+fn grouped_members_expand_and_single_anchors_remain_available() {
     let f = Fixture::new();
-    f.write("[[components]]\nregister_in=['all']\nclients={include=['?Client']}\nmembers=[{class='CA',header='game/client/a.h',member='m_A'},{class='CB',header='game/client/b.h',member='m_B',clients={exclude=['TClient']}}]\n[[component]]\nclass='CC'\nheader='game/client/c.h'\nmember='m_C'\nregister_in=['all','input']\npriority=8\n");
+    f.write("[[components]]\nregister_in=['all']\nclients={include=['?Client']}\nmembers=[{class='CA',header='game/client/a.h',member='m_A'},{class='CB',header='game/client/b.h',member='m_B',clients={exclude=['TClient']}}]\n[[component]]\nclass='CC'\nheader='game/client/c.h'\nmember='m_C'\nregister_in=['all','input']\nafter='m_A'\n");
     let t = f.load("TClient").unwrap();
     let c = &t[0].manifest.components;
     assert_eq!(c.len(), 2);
     assert_eq!(c[0].member, "m_A");
-    assert_eq!(c[0].priority, 0);
-    assert_eq!(c[1].priority, 8);
+    assert_eq!(c[0].anchor(), None);
+    assert_eq!(c[1].anchor(), Some(("m_A", true)));
     let b = f.load("BestClient").unwrap();
     assert_eq!(b[0].manifest.components.len(), 1);
 }
 #[test]
-fn rejects_bad_filters_group_priority_and_unsafe_edit_content_paths() {
+fn rejects_bad_filters_unknown_component_keys_and_unsafe_edit_content_paths() {
     let f = Fixture::new();
     for text in [
         "[[edits]]\nclients={include=['../TClient']}",
         "[[edits]]\nclients={includes=['TClient']}",
         "[[components]]\npriority=2\nregister_in=['all']\nmembers=[]",
+        "[[components]]\nregister_in=['all']\nbefore='m_A'\nafter='m_B'\nmembers=[]",
+        "[[components]]\nregister_in=['all']\nmembers=[{class='CA',header='game/client/a.h',member='m_A',before='m_A'}]",
         "[[components]]\nregister_in=['all']\nmembers=[]",
         "[[edits]]\nid='a'\nfile='src/a.cpp'\naction='INSERT'\ncontent='a'\ncontent_file='hooks/a.cpp'",
         "[[edits]]\nid='a'\nfile='src/a.cpp'\naction='REMOVE'\ncontent_file='hooks/a.cpp'",

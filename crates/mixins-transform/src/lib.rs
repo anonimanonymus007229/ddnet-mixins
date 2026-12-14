@@ -31,6 +31,12 @@ pub enum Target {
         within: Option<String>,
         #[serde(default)]
         block: bool,
+        /// Bound the search to a nested token sequence instead of a function
+        /// body. The sequence must end in an opening delimiter and its whole
+        /// block becomes the search region, so equal tokens in sibling
+        /// initializer lists stay distinguishable. Takes precedence over `within`.
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        within_tokens: Option<Vec<String>>,
     },
     Body {
         name: String,
@@ -82,8 +88,6 @@ pub struct Edit {
     pub target: Target,
     pub position: Option<Position>,
     pub content: Option<String>,
-    #[serde(default)]
-    pub priority: i32,
 }
 #[derive(Debug, Clone, Deserialize, Serialize)]
 #[serde(rename_all = "SCREAMING_SNAKE_CASE")]
@@ -112,7 +116,6 @@ pub struct Injection {
     pub bindings: Vec<Binding>,
     pub helper_content: String,
     #[serde(default)]
-    pub priority: i32,
     pub callee: Option<String>,
     pub argument: Option<usize>,
 }
@@ -140,7 +143,6 @@ struct InjectionInput {
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     bindings: Vec<Binding>,
     #[serde(default)]
-    priority: i32,
     callee: Option<String>,
     argument: Option<usize>,
 }
@@ -160,7 +162,6 @@ impl From<Injection> for InjectionInput {
             content_file: i.content_file,
             helper: i.helper,
             bindings: i.bindings,
-            priority: i.priority,
             callee: i.callee,
             argument: i.argument,
         }
@@ -193,7 +194,6 @@ impl TryFrom<InjectionInput> for Injection {
             helper: input.helper,
             bindings: input.bindings,
             helper_content: String::new(),
-            priority: input.priority,
             callee: input.callee,
             argument: input.argument,
         })
@@ -251,7 +251,6 @@ impl Injection {
             target,
             position,
             content: Some(self.content.clone()),
-            priority: self.priority,
         })
     }
 }
@@ -268,7 +267,7 @@ pub struct Plan {
 }
 
 impl Plan {
-    /// Input order is dependency order, then ascending priority and stable IDs.
+    /// Input order is dependency order, then stable IDs.
     /// Equal-offset inserts appear in that same order in output.
     pub fn resolve(source: &str, edits: &[(&str, &Edit)]) -> Result<Self, String> {
         let lexed = lex(source);
@@ -289,8 +288,24 @@ impl Plan {
                         words,
                         within,
                         block,
+                        within_tokens,
                     } => {
-                        let within = if let Some(name) = within {
+                        let within = if let Some(scope) = within_tokens {
+                            // A nested block is selected inside the enclosing
+                            // function body and bounds the real search.
+                            let outer = within
+                                .as_ref()
+                                .map(|name| index.select_function(name, None, source))
+                                .transpose()?
+                                .map_or(
+                                    Span {
+                                        start: 0,
+                                        end: source.len(),
+                                    },
+                                    |f| f.body,
+                                );
+                            syntax()?.sequence(scope, outer, true)?
+                        } else if let Some(name) = within {
                             index.select_function(name, None, source)?.body
                         } else {
                             Span {

@@ -43,7 +43,6 @@ fn generated_constructor_and_platform_entry_body_edits_preserve_original_source(
                 target,
                 position: Some(Position::BodyStart),
                 content: Some("/* region hook */".into()),
-                priority: 0,
             };
             let rendered = Plan::resolve(&s, &[("test", &e)])
                 .unwrap()

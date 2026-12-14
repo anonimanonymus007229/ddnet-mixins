@@ -10,7 +10,6 @@ fn insert(id: &str, content: &str) -> Edit {
         },
         position: Some(Position::BodyStart),
         content: Some(content.into()),
-        priority: 0,
     }
 }
 #[test]

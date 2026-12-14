@@ -7,7 +7,6 @@ fn check(source: &str, target: Target) {
         target,
         position: Some(Position::BodyStart),
         content: Some("/* inserted */".into()),
-        priority: 0,
     };
     let p = Plan::resolve(source, &[("test", &e)]).unwrap();
     assert_eq!(

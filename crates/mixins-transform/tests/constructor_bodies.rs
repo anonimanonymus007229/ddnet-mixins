@@ -12,7 +12,6 @@ fn explicit_body_edit_preserves_include_generated_initializer() {
         },
         position: Some(Position::BodyStart),
         content: Some("/* hook */".into()),
-        priority: 0,
     };
     let p = Plan::resolve(s, &[("test", &e)]).unwrap();
     let output = p.render(s).unwrap();
